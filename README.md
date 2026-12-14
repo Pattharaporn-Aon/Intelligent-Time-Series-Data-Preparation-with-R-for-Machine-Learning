@@ -2,7 +2,7 @@
 
 **การเตรียมข้อมูลอนุกรมเวลาด้วย R สำหรับการเรียนรู้ของเครื่อง**
 
-Workshop materials · Department of Mathematics, Faculty of Science, Burapha University
+Workshop materials - Department of Mathematics, Faculty of Science, Burapha University
 Thursday 17 December 2026, 13:00–16:30, Room MA106
 Instructor: Assoc. Prof. Dr. Pattharaporn Thongnim (pattharaporn@buu.ac.th) ผู้ช่วยวิจัยและทีมงาน
 

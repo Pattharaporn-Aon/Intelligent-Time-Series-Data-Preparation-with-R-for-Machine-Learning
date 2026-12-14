@@ -1,15 +1,6 @@
 # =============================================================================
 #  Intelligent Time-Series Data Preparation with R for Machine Learning
 #  Full walkthrough: every module, start to finish, with plots
-#  โค้ดฉบับเต็ม: ทำทุกโมดูลตามลำดับ ตั้งแต่อ่านข้อมูลจนถึงเปรียบเทียบแบบจำลอง
-#
-#  Data : data/orchard_hourly.csv (simulated hourly orchard sensor data)
-#  Run  : open time-series-workshop.Rproj, then run this file section by section
-#         (Ctrl/Cmd + Enter line by line, or Ctrl/Cmd + Alt + T for a section)
-#  Plots: shown in the Plots pane and saved in outputs/figures/
-# =============================================================================
-
-
 # ---- 0. Setup ---------------------------------------------------------------
 
 library(tidyverse)   # readr, dplyr, tidyr, ggplot2

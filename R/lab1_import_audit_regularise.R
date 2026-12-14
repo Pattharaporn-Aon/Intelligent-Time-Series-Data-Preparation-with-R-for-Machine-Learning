@@ -25,7 +25,9 @@ raw <- read_csv(
     temp = col_double(),
     rh   = col_double(),
     vpd  = col_double(),
-    soil = col_double()
+    soil = col_double(),
+    rain = col_double(),
+    solar = col_double()
   ),
   na = c("", "NA", "-999", "#N/A")
 )
@@ -49,8 +51,8 @@ df |> count(time) |> filter(n > 1)
 
 # same time, different values? inspect before dropping
 df |> group_by(time) |> filter(n() > 1) |>
-  summarise(across(temp:soil, n_distinct)) |>
-  filter(if_any(temp:soil, \(x) x > 1))
+  summarise(across(temp:solar, n_distinct)) |>
+  filter(if_any(temp:solar, \(x) x > 1))
 
 df <- df |>
   arrange(time) |>
@@ -66,7 +68,7 @@ df |>
   count(dt, sort = TRUE)
 
 # 3.2 Missing values per variable and per day
-df |> summarise(across(temp:soil, ~ mean(is.na(.x))))
+df |> summarise(across(temp:solar, ~ mean(is.na(.x))))
 
 df |>
   mutate(day = as_date(time)) |>
@@ -80,25 +82,27 @@ limits <- tribble(
   "temp",  5,  45,
   "rh",    0, 100,
   "vpd",   0,   7,
-  "soil",  0, 100)
+  "soil",  0, 100,
+  "rain",  0, 150,
+  "solar", 0, 1400)
 
 df |>
-  pivot_longer(temp:soil, names_to = "var") |>
+  pivot_longer(temp:solar, names_to = "var") |>
   left_join(limits, by = "var") |>
   filter(value < lo | value > hi)
 
 # 3.4 Visual audit: plot every variable
 p_audit <- df |>
-  pivot_longer(temp:soil, names_to = "var") |>
+  pivot_longer(temp:solar, names_to = "var") |>
   ggplot(aes(time, value)) +
   geom_line(linewidth = 0.3, colour = "#202A5C") +
   facet_wrap(~ var, ncol = 1, scales = "free_y") +
   labs(x = NULL, y = NULL)
 print(p_audit)
-ggsave("outputs/lab1_audit_plot.png", p_audit, width = 10, height = 8, dpi = 150)
+ggsave("outputs/lab1_audit_plot.png", p_audit, width = 10, height = 10, dpi = 150)
 
 # 3.5 Audit in one call
-audit_ts(df, c("temp", "rh", "vpd", "soil"))
+audit_ts(df, c("temp", "rh", "vpd", "soil", "rain", "solar"))
 
 # Check: hottest hour of the day should be early afternoon (time zone sanity)
 df |> group_by(hour = hour(time)) |>

@@ -3,7 +3,7 @@
 # ปฏิบัติการที่ 2: จัดการค่าผิดปกติและค่าสูญหาย สร้างตัวแปร และแบ่งข้อมูล
 #
 # Input : outputs/lab1_hourly.rds   (run Lab 1 first)
-# Output: outputs/lab2_train.rds, outputs/lab2_test.rds, outputs/lab2_ml.rds
+# Output: outputs/lab2_clean_hourly.rds (used by Lab 3), outputs/lab2_train.rds, outputs/lab2_test.rds
 #
 # Order used here: detect outliers first, set the bad ones to NA, then impute.
 # ลำดับในสคริปต์: ตรวจค่าผิดปกติก่อน แปลงค่าที่ผิดเป็น NA แล้วจึงเติมค่า
@@ -112,9 +112,13 @@ ts_df <- ts_df |>
                                algorithm = "interpolation", maxgap = 24)),
     vpd = as.numeric(na_seadec(ts(vpd, frequency = 24),
                                algorithm = "interpolation", maxgap = 24)),
-    soil = as.numeric(na_interpolation(soil, maxgap = 24))
+    soil = as.numeric(na_interpolation(soil, maxgap = 24)),
+    solar = pmax(as.numeric(na_seadec(ts(solar, frequency = 24),
+                                      algorithm = "interpolation", maxgap = 24)), 0),
+    # rain is not interpolated: a missing hour most likely had no rain
+    rain = as.numeric(na_replace(rain, fill = 0, maxgap = 24))
   )
-mean(is.na(ts_df$temp_fill))   # long gaps (40 h) remain NA
+mean(is.na(ts_df$temp_fill))   # gaps longer than 24 h remain NA
 
 # -----------------------------------------------------------------------------
 # Module 7  Feature engineering (past information only)

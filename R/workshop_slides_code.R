@@ -2,14 +2,14 @@
 #  Intelligent Time-Series Data Preparation with R for Machine Learning
 #  โค้ดตามสไลด์ทีละหน้า (Slide-by-slide code)
 #
-#  - ทุกบล็อกขึ้นต้นด้วยเลขสไลด์และชื่อสไลด์ โค้ดตรงกับที่อยู่บนสไลด์
+#  - ทุกบล็อกขึ้นต้นด้วยเลขสไลด์และชื่อสไลด์ ตรงกับสไลด์ชุด 97 หน้า (16 ธ.ค. 2026)
 #  - บรรทัดที่มีป้าย  # [เชื่อม]  ไม่อยู่บนสไลด์ แต่ต้องมีเพื่อให้รันต่อกันได้ทั้งไฟล์
 #  - ข้อมูล: data/orchard_hourly.csv และ data/orchard_5min_sample.csv
 #  - วิธีรัน: เปิด time-series-workshop.Rproj แล้วรันทีละบล็อก (Cmd/Ctrl + Enter)
 # =============================================================================
 
 
-# ---- Slide 5: Packages for Today --------------------------------------------
+# ---- Slide 6: Packages for Today --------------------------------------------
 # ติดตั้งครั้งเดียว (ทำแล้วใน 00_setup.R จึงปิดไว้)
 # install.packages(c("tidyverse", "lubridate", "tsibble",
 #                    "imputeTS", "slider", "forecast", "rsample",
@@ -81,16 +81,33 @@ df |> count(time) |> filter(n > 1)
 df |> group_by(time) |> filter(n() > 1) |>
   summarise(across(temp:soil, n_distinct))
 
+# ---- Slide 17: What Duplicate Timestamps Look Like --------------------------
+# Case A: same time, same values -> exact copy
+df |> filter(time >= ymd_h("2024-01-10 12", tz = TZ),
+             time <= ymd_h("2024-01-10 14", tz = TZ)) |>
+  select(time, temp, rh, vpd, soil)
+# Case B: same time, different values -> look before dropping
+df |> filter(time == ymd_h("2024-08-01 01", tz = TZ)) |>
+  select(time, temp, rh, vpd, soil)
+nrow(df)   # 21,737 rows before distinct()
+
 df <- df |>
   arrange(time) |>
   distinct(time, .keep_all = TRUE)
+nrow(df)   # 21,708 rows: distinct() keeps the first row of each time
+
+# ---- Slide 19: Thai Date Traps: Before and After ----------------------------
+dmy_hm("01/03/2569 14:00", tz = TZ) - years(543)     # 1 Buddhist year -> 2026-03-01 14:00
+as.Date(46373, origin = "1899-12-30")                 # 2 Excel serial  -> 2026-12-17
+dmy("03/01/2026"); mdy("03/01/2026")                  # 3 day/month swap -> 3 Jan vs 1 Mar
+with_tz(ymd_hm("2026-03-01 07:00", tz = "UTC"), TZ)   # 4 logger in UTC -> 14:00 +07
 
 
 # =============================================================================
 # MODULE 3  Audit data quality
 # =============================================================================
 
-# ---- Slide 19: Check the Sampling Interval ----------------------------------
+# ---- Slide 21: Check the Sampling Interval ----------------------------------
 df |>
   mutate(dt = as.numeric(difftime(time, lag(time),
                                  units = "mins"))) |>
@@ -104,7 +121,7 @@ df <- df |>
   arrange(time) |>
   distinct(time, .keep_all = TRUE)
 
-# ---- Slide 8 (รูป): Four Problems in a Few Weeks of Real Data -----------------
+# ---- Slide 9 (รูป): Four Problems in a Few Weeks of Real Data -----------------
 # ข้อมูลจริงหนึ่งเดือน: ค่าพุ่ง ค่าดิ่ง ช่องว่าง และค่าค้าง อยู่ในช่วงเดียวกัน
 df |>
   filter(time >= ymd("2026-03-24", tz = TZ), time < ymd("2026-04-25", tz = TZ)) |>
@@ -114,7 +131,7 @@ df |>
   labs(title = "Real hourly temperature: spikes, a drop, gaps and a flatline",
        x = NULL, y = "air temperature (°C)")
 
-# ---- Slide 20: Measure Missing Values Two Ways ------------------------------
+# ---- Slide 22: Measure Missing Values Two Ways ------------------------------
 # share of NA per variable
 df |> summarise(across(temp:soil, ~ mean(is.na(.x))))
 
@@ -125,7 +142,7 @@ df |>
   summarise(across(temp:soil, ~ mean(is.na(.x)))) |>
   arrange(desc(temp))
 
-# ---- Slide 21: Check Physical Limits with a Rules Table ---------------------
+# ---- Slide 23: Check Physical Limits with a Rules Table ---------------------
 limits <- tribble(
   ~var,  ~lo, ~hi,
   "temp",  5,  45,
@@ -139,7 +156,7 @@ df |>
   filter(value < lo | value > hi) |>
   count(var)
 
-# ---- Slide 22: Plot Every Variable Before Anything Else ---------------------
+# ---- Slide 24: Plot Every Variable Before Anything Else ---------------------
 df |>
   pivot_longer(temp:soil, names_to = "var") |>
   ggplot(aes(time, value)) +
@@ -147,7 +164,7 @@ df |>
   facet_wrap(~ var, ncol = 1, scales = "free_y") +
   labs(x = NULL, y = NULL)
 
-# ---- Slide 23: Wrap the Audit in a Function ---------------------------------
+# ---- Slide 25: Wrap the Audit in a Function ---------------------------------
 audit_ts <- function(df, vars) {
   dt <- as.numeric(diff(df$time), units = "mins")
   tibble(
@@ -167,7 +184,7 @@ audit_ts(df, c("temp", "rh", "vpd", "soil"))
 # MODULE 4  Regularise the time index
 # =============================================================================
 
-# ---- Slide 26: Create a tsibble and Find the Gaps ---------------------------
+# ---- Slide 28: Create a tsibble and Find the Gaps ---------------------------
 ts_df <- df |> as_tsibble(index = time)
 
 interval(ts_df)     # <1h>
@@ -175,7 +192,7 @@ has_gaps(ts_df)     # TRUE
 
 count_gaps(ts_df)
 
-# ---- Slide 27: Make Missing Rows Visible with fill_gaps() -------------------
+# ---- Slide 29: Make Missing Rows Visible with fill_gaps() -------------------
 ts_df <- ts_df |> fill_gaps()
 
 has_gaps(ts_df)          # FALSE
@@ -184,7 +201,7 @@ nrow(ts_df)              # one row per hour, start to end
 # why it matters: lag() now means exactly one hour
 ts_df |> mutate(temp_lag1 = lag(temp)) |> head()
 
-# ---- Slide 28: Aggregate Five-Minute Data to Hourly -------------------------
+# ---- Slide 30: Aggregate Five-Minute Data to Hourly -------------------------
 # [เชื่อม] อ่านไฟล์ตัวอย่างรายห้านาที
 ts_5min <- read_csv("data/orchard_5min_sample.csv",
                     col_types = cols(time = col_character())) |>
@@ -207,7 +224,7 @@ hourly
 # MODULE 5  Missing values
 # =============================================================================
 
-# ---- Slide 32: Measure Gap Length First -------------------------------------
+# ---- Slide 34: Measure Gap Length First -------------------------------------
 statsNA(ts_df$temp)
 ggplot_na_distribution(ts_df$temp)
 ggplot_na_gapsize(ts_df$temp)
@@ -224,7 +241,7 @@ tibble(len = gap_len) |>
   scale_fill_manual(values = c(TEAL, GOLD, CORAL)) +
   labs(title = "Where the missing hours sit", x = NULL, y = "missing hours")
 
-# ---- Slide 34 + 36 (รูป): Linear vs Seasonal on a 10-Hour Gap ----------------
+# ---- Slide 36 + 38 (รูป): Linear vs Seasonal on a 10-Hour Gap ----------------
 # ซ่อนค่าจริง 10 ชั่วโมง (08:00–17:00 วันที่ 1 มี.ค. 2026) แล้วเติมสองวิธี
 x_true <- ts_df$temp
 gap    <- which(ts_df$time >= ymd_h("2026-03-01 08", tz = TZ) &
@@ -268,7 +285,7 @@ tibble(time = ts_df$time[win34],
   facet_wrap(~ step, ncol = 2, scales = "free_y") +
   labs(title = "How seasonal imputation fills a gap", x = NULL, y = NULL)
 
-# ---- Slide 35: Impute with a Gap Limit and a Flag ---------------------------
+# ---- Slide 37: Impute with a Gap Limit and a Flag ---------------------------
 temp_ts <- ts(ts_df$temp, frequency = 24)   # daily cycle
 
 ts_df <- ts_df |>
@@ -281,7 +298,7 @@ ts_df <- ts_df |>
 
 mean(is.na(ts_df$temp_fill))   # long gaps remain NA
 
-# ---- Slide 37: Hide Real Values, Then Score Each Method ---------------------
+# ---- Slide 39: Hide Real Values, Then Score Each Method ---------------------
 # (na_kalman ใช้เวลาประมาณ 1–2 นาที)
 set.seed(2569)
 x <- as.numeric(ts_df$temp)
@@ -297,7 +314,7 @@ c(linear   = rmse(na_interpolation(xm)[idx], x[idx]),
   kalman   = rmse(na_kalman(xm)[idx],        x[idx]),
   seasonal = rmse(na_seadec(xm)[idx],        x[idx]))
 
-# ---- Slide 38 (รูป): the scores as a bar chart ------------------------------
+# ---- Slide 40 (รูป): the scores as a bar chart ------------------------------
 scores <- c(linear   = rmse(na_interpolation(xm)[idx], x[idx]),
             kalman   = rmse(na_kalman(xm)[idx],        x[idx]),
             seasonal = rmse(na_seadec(xm)[idx],        x[idx]))
@@ -313,7 +330,7 @@ tibble(method = names(scores), RMSE = scores) |>
 # MODULE 6  Outliers & anomalies
 # =============================================================================
 
-# ---- Slide 41: Physical Limits and Rate of Change ---------------------------
+# ---- Slide 43: Physical Limits and Rate of Change ---------------------------
 ts_df <- ts_df |>
   mutate(
     # impossible values become NA
@@ -325,7 +342,7 @@ ts_df <- ts_df |>
 
 ts_df |> filter(flag_rate) |> select(time, temp)
 
-# ---- Slide 43: Hampel Filter in R -------------------------------------------
+# ---- Slide 45: Hampel Filter in R -------------------------------------------
 k <- 5   # 3 is the textbook value; noisy sensors need more
 ts_df <- ts_df |>
   mutate(hr = hour(time)) |>
@@ -339,7 +356,7 @@ ts_df <- ts_df |>
                      .before = 12, .after = 12),
     flag_hampel = abs(resid - med) > k * madv)
 
-# ---- Slide 42 (รูป): Hampel band, median ± 5·MAD -----------------------------
+# ---- Slide 44 (รูป): Hampel band, median ± 5·MAD -----------------------------
 ts_df |>
   as_tibble() |>
   filter(time >= ymd("2025-03-07", tz = TZ), time < ymd("2025-03-17", tz = TZ)) |>
@@ -354,11 +371,11 @@ ts_df |>
   scale_colour_manual(values = c(observed = NAVY, flagged = CORAL), name = NULL) +
   labs(title = "Hampel filter on the de-seasonalised series", x = NULL, y = "°C")
 
-# ---- Slide 44: Hampel Filter: the Output ------------------------------------
+# ---- Slide 46: Hampel Filter: the Output ------------------------------------
 count(ts_df, flag_hampel)
 ts_df |> filter(flag_hampel) |> select(time, temp, resid, med, madv)
 
-# ---- Slide 45: STL Outliers and Flatline Detection --------------------------
+# ---- Slide 47: STL Outliers and Flatline Detection --------------------------
 out <- tsoutliers(ts(ts_df$temp, frequency = 24))
 out$index          # positions flagged
 out$replacements   # suggested values
@@ -371,7 +388,7 @@ ts_df <- ts_df |>
   mutate(flag_flat = n() >= 6 & !is.na(temp)) |>
   ungroup()
 
-# ---- Slide 46 (รูป): How tsoutliers() Finds a Spike -------------------------
+# ---- Slide 48 (รูป): How tsoutliers() Finds a Spike -------------------------
 ts_df[out$index, c("time", "temp")] |> mutate(replacement = out$replacements)
 
 fit_stl <- mstl(na.interp(ts(ts_df$temp, frequency = 24)))   # STL แบบที่ tsoutliers ใช้ข้างใน
@@ -399,7 +416,7 @@ stl_df |>
   labs(title = "tsoutliers(): outside Q1 − 3·IQR to Q3 + 3·IQR → outlier",
        x = NULL, y = NULL)
 
-# ---- Slide 47 (รูป): How a Flatline Looks ------------------------------------
+# ---- Slide 49 (รูป): How a Flatline Looks ------------------------------------
 ts_df |> filter(flag_flat) |> select(time, temp)
 
 stl_df |>
@@ -413,7 +430,7 @@ stl_df |>
                                  `flag_flat = TRUE` = CORAL), name = NULL) +
   labs(title = "A stuck sensor: the reading freezes for 8 hours", x = NULL, y = "°C")
 
-# ---- Slide 48: Fix, Remove, or Flag? ----------------------------------------
+# ---- Slide 50: Fix, Remove, or Flag? ----------------------------------------
 # [เชื่อม] ใส่การตัดสินใจลงโค้ด: ค่าที่ติดธงกลายเป็น NA แล้วเติมใหม่ทุกตัวแปร
 # ตารางดิบไม่ถูกแก้ ทุกอย่างอยู่ในโค้ดนี้ ย้อนกลับได้เสมอ
 ts_df <- ts_df |>
@@ -436,7 +453,7 @@ count(ts_df, flag_temp)
 # MODULE 7  Feature engineering (past information only)
 # =============================================================================
 
-# ---- Slide 51: Lag Features for Several Variables at Once -------------------
+# ---- Slide 53: Lag Features for Several Variables at Once -------------------
 ml <- ts_df |>
   as_tibble() |>
   mutate(across(
@@ -449,7 +466,12 @@ ml <- ts_df |>
 
 names(ml)   # temp_fill_l1, temp_fill_l3, temp_fill_l24, ...
 
-# ---- Slide 52: Rolling Statistics, Shifted One Step -------------------------
+# ---- Slide 54: What the Lag Columns Look Like -------------------------------
+ml |>
+  select(time, temp_fill, temp_fill_l1, temp_fill_l3, temp_fill_l24) |>
+  slice(c(1:5, 25:27))
+
+# ---- Slide 55: Rolling Statistics, Shifted One Step -------------------------
 ml <- ml |>
   mutate(
     temp_ma24 = lag(slide_dbl(temp_fill, mean,
@@ -460,7 +482,13 @@ ml <- ml |>
                   .before = 23, .complete = TRUE))
   )
 
-# ---- Slide 53: Calendar and Fourier Terms -----------------------------------
+# ---- Slide 56: How the 24-Hour Window Rolls ---------------------------------
+ml |>
+  mutate(window24 = slide_dbl(temp_fill, mean, .before = 23, .complete = TRUE)) |>
+  select(time, temp_fill, window24, temp_ma24) |>
+  slice(c(1, 2, 23:27))   # temp_ma24 = window24 moved down one row
+
+# ---- Slide 57: Calendar and Fourier Terms -----------------------------------
 ml <- ml |>
   mutate(
     hour   = hour(time),
@@ -473,7 +501,28 @@ ml <- ml |>
     yr_cos = cos(2 * pi * doy / 365.25)
   )
 
-# ---- Slide 54: Derive Physically Meaningful Features ------------------------
+# ---- Slide 58 (รูป): Why sin and cos Together? -------------------------------
+sin(2 * pi * 3 / 24); sin(2 * pi * 9 / 24)   # sin alone: 03:00 and 09:00 are equal
+cos(2 * pi * 3 / 24); cos(2 * pi * 9 / 24)   # cos tells them apart
+
+tibble(hour = seq(0, 24, by = 0.1)) |>
+  mutate(hr_sin = sin(2 * pi * hour / 24), hr_cos = cos(2 * pi * hour / 24)) |>
+  pivot_longer(-hour) |>
+  ggplot(aes(hour, value, colour = name)) +
+  geom_line(linewidth = 1) +
+  scale_colour_manual(values = c(hr_sin = CORAL, hr_cos = TEAL)) +
+  labs(title = "Two waves, each between -1 and 1", x = "hour", y = NULL, colour = NULL)
+
+tibble(hour = 0:23) |>
+  mutate(hr_sin = sin(2 * pi * hour / 24), hr_cos = cos(2 * pi * hour / 24)) |>
+  ggplot(aes(hr_cos, hr_sin, label = hour)) +
+  geom_point(aes(colour = hour %in% c(23, 0)), size = 9, show.legend = FALSE) +
+  geom_text(colour = "white", size = 3.5) +
+  scale_colour_manual(values = c(`FALSE` = NAVY, `TRUE` = CORAL)) +
+  coord_equal() +
+  labs(title = "Daily cycle on a circle: 23 sits next to 0")
+
+# ---- Slide 59: Derive Physically Meaningful Features ------------------------
 # saturation vapour pressure (Tetens), kPa
 es <- \(t) 0.6108 * exp(17.27 * t / (t + 237.3))
 
@@ -493,7 +542,7 @@ ml_all <- ml   # [เชื่อม] เก็บตารางครบทุ
 # MODULE 8  Split without leaking
 # =============================================================================
 
-# ---- Slide 57: Chronological Split in R -------------------------------------
+# ---- Slide 62: Chronological Split in R -------------------------------------
 ml <- ml |>
   select(-jump, -resid, -med, -madv, -run) |>   # [เชื่อม] ตัดคอลัมน์ช่วยคำนวณที่มี NA ออกก่อน drop_na()
   arrange(time) |> drop_na()
@@ -506,7 +555,7 @@ test  <- ml[(cut + 1):n, ]
 range(train$time)
 range(test$time)   # must start after train ends
 
-# ---- Slide 58: Rolling-Origin Cross-Validation ------------------------------
+# ---- Slide 63: Rolling-Origin Cross-Validation ------------------------------
 library(rsample)
 folds <- rolling_origin(
   train,
@@ -517,7 +566,7 @@ folds <- rolling_origin(
 
 nrow(folds)   # number of folds
 
-# ---- Slide 59: Fit Every Statistic on Train Only ----------------------------
+# ---- Slide 64: Fit Every Statistic on Train Only ----------------------------
 cols <- c("temp_fill", "rh", "vpd")
 mu <- sapply(train[cols], mean, na.rm = TRUE)
 sg <- sapply(train[cols], sd,   na.rm = TRUE)
@@ -534,7 +583,7 @@ hr_profile <- train |> group_by(hour) |>
 # MODULE 9  Transform & scale
 # =============================================================================
 
-# ---- Slide 66 (รูป): Right-Skewed Variables: log(1 + x) ---------------------
+# ---- Slide 71 (รูป): Right-Skewed Variables: log(1 + x) ---------------------
 df |>
   filter(!is.na(rain)) |>
   transmute(`Hourly rainfall (mm): raw` = rain,
@@ -547,7 +596,7 @@ df |>
   scale_fill_manual(values = c(CORAL, TEAL)) +
   labs(x = NULL, y = "count")
 
-# ---- Slide 67 (รูป): Variance That Grows with the Level: Box-Cox -------------
+# ---- Slide 72 (รูป): Variance That Grows with the Level: Box-Cox -------------
 # ข้อมูลอากาศในสวนไม่มีลักษณะนี้ จึงจำลองอนุกรมที่โตแบบทวีคูณ 240 ชั่วโมง
 set.seed(2569)
 y_grow <- exp(3 + 0.011 * (1:240) + cumsum(rnorm(240, 0, 0.03)))
@@ -563,7 +612,7 @@ tibble(hour = 1:240,
   scale_colour_manual(values = c(CORAL, TEAL)) +
   labs(x = "hour", y = NULL)
 
-# ---- Slide 68: A Preprocessing Recipe Learned on Train ----------------------
+# ---- Slide 73: A Preprocessing Recipe Learned on Train ----------------------
 library(recipes)
 rec <- recipe(temp_fill ~ ., data = train) |>
   update_role(time, new_role = "id") |>
@@ -576,7 +625,7 @@ train_p <- bake(rec, new_data = train)
 test_p  <- bake(rec, new_data = test)
 tidy(rec, number = 2)   # the means and sds it learned
 
-# ---- Slide 69: Scaling for LSTM and TCN -------------------------------------
+# ---- Slide 74: Scaling for LSTM and TCN -------------------------------------
 # [เชื่อม] แบ่ง train / valid / test ตามวันที่ บนตารางครบทุกชั่วโมง
 t_valid <- ymd("2025-07-01", tz = "Asia/Bangkok")   # train: Jan 2024 – Jun 2025
 t_test  <- ymd("2026-01-01", tz = "Asia/Bangkok")   # valid: Jul – Dec 2025, test: 2026
@@ -598,8 +647,8 @@ X_all <- sweep(sweep(as.matrix(nn_df[F_COLS]), 2, mu), 2, sg, "/")
 y_all <- X_all[, "vpd"]                          # scaled target
 inv_vpd <- \(z) z * sg["vpd"] + mu["vpd"]       # back to kPa
 
-# ---- Slide 70: Always Return to the Original Scale --------------------------
-# แนวคิดบนสไลด์ (ใช้จริงที่ Slide 86 ผ่าน predict_net())
+# ---- Slide 75: Always Return to the Original Scale --------------------------
+# แนวคิดบนสไลด์ (ใช้จริงที่ Slide 91 ผ่าน predict_net())
 # pred_kpa <- inv_vpd(pred_scaled)          # back to kPa
 # pred_mm  <- expm1(pred_log)               # back to mm
 # mae <- mean(abs(pred_kpa - truth_kpa))
@@ -609,8 +658,8 @@ inv_vpd <- \(z) z * sg["vpd"] + mu["vpd"]       # back to kPa
 # MODULE 10  Forecast VPD for the next 24 hours
 # =============================================================================
 
-# ---- Slide 78: From a Table to Windows --------------------------------------
-# (สไลด์ 77 ใช้ w_te จากสไลด์นี้ จึงต้องรันสไลด์ 78 ก่อน)
+# ---- Slide 83: From a Table to Windows --------------------------------------
+# (สไลด์ 82 ใช้ w_te จากสไลด์นี้ จึงต้องรันสไลด์ 83 ก่อน)
 make_windows <- function(X, y, set_vec, which_set, L = 72, H = 24) {
   ends <- which(set_vec == which_set)
   ends <- ends[ends >= L & ends + H <= length(y)]
@@ -633,7 +682,7 @@ w_va <- make_windows(X_all, y_all, nn_df$set, "valid")
 w_te <- make_windows(X_all, y_all, nn_df$set, "test")
 dim(w_tr$x); dim(w_va$x); dim(w_te$x)   # [windows, 72 hours, 8 features]
 
-# ---- Slide 77: Seasonal Naive and Random Forest (Direct) --------------------
+# ---- Slide 82: Seasonal Naive and Random Forest (Direct) --------------------
 ml <- ml_all   # [เชื่อม] ใช้ตารางครบทุกชั่วโมง ให้แถวตรงกับ w_te$ends
 rf_feats <- c("temp_fill", "rh", "vpd",                       # [เชื่อม] ตัวแปรที่ใช้
               grep("_l(1|3|24)$", names(ml), value = TRUE),
@@ -652,7 +701,7 @@ rf_pred <- map(c(1, 6, 12, 24), \(h) {
   predict(fit, data = tab[w_te$ends, rf_feats])$predictions
 })
 
-# ---- Slide 80: An LSTM Forecaster in torch ----------------------------------
+# ---- Slide 85: An LSTM Forecaster in torch ----------------------------------
 library(torch)   # first time: install.packages("torch"); install_torch()
 torch_manual_seed(2569)   # [เชื่อม] ให้ผลซ้ำได้
 
@@ -668,7 +717,7 @@ lstm_net <- nn_module("lstm_net",
     self$head(last)
   })
 
-# ---- Slide 82: A TCN Block and Network in torch -----------------------------
+# ---- Slide 87: A TCN Block and Network in torch -----------------------------
 tcn_block <- nn_module("tcn_block",
   initialize = function(c_in, c_out, k, dilation) {
     self$pad   <- (k - 1) * dilation             # causal: left only
@@ -698,7 +747,7 @@ tcn_net <- nn_module("tcn_net",                 # [เชื่อม] ตาม
     self$head(x[, , x$size(3)])
   })
 
-# ---- Slide 83: Train with Early Stopping on Validation ----------------------
+# ---- Slide 88: Train with Early Stopping on Validation ----------------------
 # [เชื่อม] dataset และ dataloader ที่ train_net() ใช้
 win_ds <- dataset("win_ds",
   initialize = function(x, y) {
@@ -738,7 +787,7 @@ predict_net <- function(model, x) {
 fit_lstm <- train_net(lstm_net(n_feat = length(F_COLS)))
 fit_tcn  <- train_net(tcn_net(n_feat = length(F_COLS)))
 
-# ---- Slide 86: Compare on the Same Test Windows -----------------------------
+# ---- Slide 91: Compare on the Same Test Windows -----------------------------
 truth_te  <- inv_vpd(w_te$y)                  # [n, 24] in kPa
 pred_lstm <- predict_net(fit_lstm, w_te$x)
 pred_tcn  <- predict_net(fit_tcn,  w_te$x)

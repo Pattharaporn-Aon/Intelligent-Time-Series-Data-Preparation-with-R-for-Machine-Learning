@@ -121,7 +121,8 @@ df <- df |>
   arrange(time) |>
   distinct(time, .keep_all = TRUE)
 
-# ---- Slide 9 (รูป): Four Problems in a Few Weeks of Real Data -----------------
+# ---- รูปของสไลด์ 9: Four Problems in a Few Weeks of Real Data ----------------
+# (สไลด์ 9 อยู่ก่อนการอ่านไฟล์ แต่รูปต้องใช้ข้อมูลที่อ่านและแก้เวลาแล้ว จึงวางไว้ตรงนี้)
 # ข้อมูลจริงหนึ่งเดือน: ค่าพุ่ง ค่าดิ่ง ช่องว่าง และค่าค้าง อยู่ในช่วงเดียวกัน
 df |>
   filter(time >= ymd("2026-03-24", tz = TZ), time < ymd("2026-04-25", tz = TZ)) |>
@@ -164,6 +165,16 @@ df |>
   facet_wrap(~ var, ncol = 1, scales = "free_y") +
   labs(x = NULL, y = NULL)
 
+# ซูมดูแค่เดือนพฤษภาคม 2026
+df |>
+  filter(time >= ymd("2026-05-01", tz = "Asia/Bangkok"),
+         time <  ymd("2026-06-01", tz = "Asia/Bangkok")) |>
+  pivot_longer(temp:soil, names_to = "var") |>
+  ggplot(aes(time, value)) +
+  geom_line(linewidth = 0.4, colour = "#202A5C") +
+  facet_wrap(~ var, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = NULL)
+
 # ---- Slide 25: Wrap the Audit in a Function ---------------------------------
 audit_ts <- function(df, vars) {
   dt <- as.numeric(diff(df$time), units = "mins")
@@ -191,6 +202,8 @@ interval(ts_df)     # <1h>
 has_gaps(ts_df)     # TRUE
 
 count_gaps(ts_df)
+
+print(count_gaps(ts_df), n = Inf)
 
 # ---- Slide 29: Make Missing Rows Visible with fill_gaps() -------------------
 ts_df <- ts_df |> fill_gaps()
@@ -241,7 +254,7 @@ tibble(len = gap_len) |>
   scale_fill_manual(values = c(TEAL, GOLD, CORAL)) +
   labs(title = "Where the missing hours sit", x = NULL, y = "missing hours")
 
-# ---- Slide 36 + 38 (รูป): Linear vs Seasonal on a 10-Hour Gap ----------------
+# ---- Slide 36 (รูป): Linear vs Seasonal on a 10-Hour Gap -----------------
 # ซ่อนค่าจริง 10 ชั่วโมง (08:00–17:00 วันที่ 1 มี.ค. 2026) แล้วเติมสองวิธี
 x_true <- ts_df$temp
 gap    <- which(ts_df$time >= ymd_h("2026-03-01 08", tz = TZ) &
@@ -269,7 +282,20 @@ tibble(time = ts_df$time[win34], observed = x_gap[win34], `true (hidden)` = x_tr
   labs(title = "A 10-hour gap: the straight line erases the daily cycle",
        x = NULL, y = "°C", colour = NULL, linetype = NULL)
 
-# Slide 36: ขั้นตอนของ seasonal imputation (ถอดรอบ, ลากเส้น, บวกรอบกลับ)
+# ---- Slide 37: Impute with a Gap Limit and a Flag ---------------------------
+temp_ts <- ts(ts_df$temp, frequency = 24)   # daily cycle
+
+ts_df <- ts_df |>
+  mutate(
+    temp_was_na = is.na(temp),
+    temp_fill   = as.numeric(
+      na_seadec(temp_ts, algorithm = "interpolation",
+                maxgap = 24))
+  )
+
+mean(is.na(ts_df$temp_fill))   # long gaps remain NA
+
+# ---- Slide 38 (รูป): How Seasonal Imputation Fills a Gap ------------------
 seas  <- decompose(ts(as.numeric(na_interpolation(x_gap)), frequency = 24))$seasonal
 deseas_fill <- as.numeric(na_interpolation(x_gap - seas))
 tibble(time = ts_df$time[win34],
@@ -284,19 +310,6 @@ tibble(time = ts_df$time[win34],
   geom_line(colour = NAVY, linewidth = 0.8, na.rm = TRUE) +
   facet_wrap(~ step, ncol = 2, scales = "free_y") +
   labs(title = "How seasonal imputation fills a gap", x = NULL, y = NULL)
-
-# ---- Slide 37: Impute with a Gap Limit and a Flag ---------------------------
-temp_ts <- ts(ts_df$temp, frequency = 24)   # daily cycle
-
-ts_df <- ts_df |>
-  mutate(
-    temp_was_na = is.na(temp),
-    temp_fill   = as.numeric(
-      na_seadec(temp_ts, algorithm = "interpolation",
-                maxgap = 24))
-  )
-
-mean(is.na(ts_df$temp_fill))   # long gaps remain NA
 
 # ---- Slide 39: Hide Real Values, Then Score Each Method ---------------------
 # (na_kalman ใช้เวลาประมาณ 1–2 นาที)
@@ -356,7 +369,8 @@ ts_df <- ts_df |>
                      .before = 12, .after = 12),
     flag_hampel = abs(resid - med) > k * madv)
 
-# ---- Slide 44 (รูป): Hampel band, median ± 5·MAD -----------------------------
+# ---- รูปของสไลด์ 44: Hampel band, median ± 5·MAD ---------------------------
+# (ใช้คอลัมน์ resid, med, madv ที่คำนวณในสไลด์ 45 จึงวางไว้หลังสไลด์ 45)
 ts_df |>
   as_tibble() |>
   filter(time >= ymd("2025-03-07", tz = TZ), time < ymd("2025-03-17", tz = TZ)) |>
@@ -431,7 +445,7 @@ stl_df |>
   labs(title = "A stuck sensor: the reading freezes for 8 hours", x = NULL, y = "°C")
 
 # ---- Slide 50: Fix, Remove, or Flag? ----------------------------------------
-# [เชื่อม] ใส่การตัดสินใจลงโค้ด: ค่าที่ติดธงกลายเป็น NA แล้วเติมใหม่ทุกตัวแปร
+#  ใส่การตัดสินใจลงโค้ด: ค่าที่ติดธงกลายเป็น NA แล้วเติมใหม่ทุกตัวแปร
 # ตารางดิบไม่ถูกแก้ ทุกอย่างอยู่ในโค้ดนี้ ย้อนกลับได้เสมอ
 ts_df <- ts_df |>
   mutate(

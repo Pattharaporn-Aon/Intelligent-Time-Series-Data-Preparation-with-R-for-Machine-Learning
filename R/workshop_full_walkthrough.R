@@ -240,10 +240,10 @@ ts_5min <- read_csv("data/orchard_5min_sample.csv",
 
 hourly_5 <- ts_5min |>
   index_by(hour = floor_date(time, "hour")) |>
-  summarise(temp  = mean(temp, na.rm = TRUE),
+  summarise(n_obs = sum(!is.na(temp)),   # count first: after the next line temp is the mean
+            temp  = mean(temp, na.rm = TRUE),
             rh    = mean(rh,   na.rm = TRUE),
-            rain  = sum(rain,  na.rm = TRUE),
-            n_obs = sum(!is.na(temp))) |>
+            rain  = sum(rain,  na.rm = TRUE)) |>
   mutate(temp = if_else(n_obs < 9, NA_real_, temp))
 hourly_5 |> filter(n_obs < 12)
 
